@@ -124,6 +124,10 @@
       "destination": "/highlights.html"
     },
     {
+      "source": "/playground",
+      "destination": "/playground.html"
+    },
+    {
       "source": "/catalog",
       "has": [
         {
@@ -350,6 +354,10 @@
       "destination": "/sponsors.html"
     },
     {
+      "source": "/landscape",
+      "destination": "/landscape.html"
+    },
+    {
       "source": "/assessment",
       "destination": "/assessment.html"
     },
@@ -437,6 +445,10 @@
       "destination": "/server.json"
     },
     {
+      "source": "/.well-known/search",
+      "destination": "/api/v1/search"
+    },
+    {
       "source": "/api/openapi.json",
       "destination": "/openapi.json"
     },
@@ -469,6 +481,24 @@
     },
     {
       "source": "/highlights.html",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/playground",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/playground.html",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -531,6 +561,28 @@
       ]
     },
     {
+      "source": "/playground/dist/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/playground-(map\\.json|licenses\\.txt)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
       "source": "/(.*)\\.html",
       "headers": [
         {
@@ -557,7 +609,7 @@
       ]
     },
     {
-      "source": "/(blogs|glossary|catalog|certifications|certification|assessment|path|prereqs|roadmap|about|developer|docs|contact|privacy|sponsors|projects|project|learning-paths|developers|api|manuals|manual-[a-z0-9-]+)",
+      "source": "/(blogs|glossary|catalog|certifications|certification|assessment|path|prereqs|roadmap|about|developer|docs|contact|privacy|sponsors|landscape|projects|project|learning-paths|developers|api|manuals|manual-[a-z0-9-]+)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -700,6 +752,23 @@
       ]
     },
     {
+      "source": "/llms-full.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept, Accept-Encoding"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/developer.md",
       "headers": [
         {
@@ -787,6 +856,10 @@
       "maxDuration": 10,
       "includeFiles": "generated/agent-content.json"
     },
+    "api/v1/search.js": {
+      "maxDuration": 10,
+      "includeFiles": "generated/agent-search.json"
+    },
     "api/v1/resource.js": {
       "maxDuration": 10,
       "includeFiles": "generated/agent-content.json"
@@ -824,7 +897,7 @@
       "permanent": true
     },
     {
-      "source": "/:page(about|catalog|glossary|roadmap|developer|contact|privacy|sponsors|projects|project|learning-paths|certifications|assessment|inside-an-ai-agent|inside-a-decompiler|inside-an-llm-serving-gpu|skills|how-to-learn|highlights|whats-new).html",
+      "source": "/:page(about|catalog|glossary|roadmap|developer|contact|privacy|sponsors|projects|project|learning-paths|certifications|assessment|inside-an-ai-agent|inside-a-decompiler|inside-an-llm-serving-gpu|skills|how-to-learn|highlights|playground|whats-new|landscape).html",
       "destination": "/:page",
       "permanent": true
     },

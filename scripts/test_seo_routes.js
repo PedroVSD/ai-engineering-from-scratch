@@ -193,6 +193,31 @@ async function invokeAsync(handler, req) {
   return response;
 }
 
+test('lesson structured data states the type, time, and objectives when the lesson has them', function () {
+  const read = function (assets) {
+    const handler = lessonApi.createHandler({ loadAssets: function () { return assets.lesson; } });
+    const response = invoke(handler, { method: 'GET', url: '/learn/math/vectors', query: {} });
+    assert.equal(response.statusCode, 200);
+    return JSON.parse(response.body.match(/<script type="application\/ld\+json" id="lessonJsonLd">([\s\S]*?)<\/script>/)[1])['@graph'][0];
+  };
+  const bare = read(makeAssets());
+  for (const field of ['learningResourceType', 'timeRequired', 'teaches', 'dateModified', 'author']) assert.equal(field in bare, false, field);
+  const assets = makeAssets();
+  const entry = assets.lesson.manifest.lessons['phases/01-math/01-vectors'];
+  entry.context.type = 'Learn';
+  entry.learningResourceType = 'Build';
+  entry.timeRequired = 'PT75M';
+  entry.dateModified = '2026-11-09';
+  entry.teaches = ['Add two vectors.', 'Explain </script> safely.'];
+  const full = read(assets);
+  assert.equal(full.learningResourceType, 'Build');
+  assert.equal(full.timeRequired, 'PT75M');
+  assert.equal(full.dateModified, '2026-11-09');
+  entry.dateModified = 'yesterday';
+  assert.equal('dateModified' in read(assets), false);
+  assert.deepEqual(full.teaches, entry.teaches);
+});
+
 test('lesson route renders unique crawlable HTML with a path-only canonical', function () {
   const assets = makeAssets();
   const handler = lessonApi.createHandler({ loadAssets: function () { return assets.lesson; } });
@@ -473,6 +498,46 @@ test('clean lesson route accepts every request shape the host rewrite can produc
   assert.equal(spoofed.statusCode, 404);
 });
 
+test('the playground query survives both rewrite shapes and every redirect ends on a page', function () {
+  const assets = makeAssets();
+  const handler = lessonApi.createHandler({ loadAssets: function () { return assets.lesson; } });
+  const request = function (location, destination) {
+    const url = new URL(location, 'https://aiengineeringfromscratch.com');
+    const clean = /^\/learn\/([a-z0-9-]+)\/([a-z0-9-]+)$/.exec(url.pathname);
+    const params = new URLSearchParams(url.search);
+    if (clean) {
+      params.append('cleanPhase', clean[1]);
+      params.append('cleanLesson', clean[2]);
+    }
+    const query = {};
+    for (const name of new Set(params.keys())) {
+      const values = params.getAll(name);
+      query[name] = values.length === 1 ? values[0] : values;
+    }
+    return { method: 'GET', url: clean && destination ? `/api/lesson?${params}` : location, query };
+  };
+  const land = function (location, destination) {
+    const hops = [];
+    let response = invoke(handler, request(location, destination));
+    while (response.statusCode === 308 && hops.length < 3) {
+      hops.push(response.headers.location);
+      response = invoke(handler, request(response.headers.location, destination));
+    }
+    return { status: response.statusCode, hops };
+  };
+  for (const destination of [false, true]) {
+    assert.deepEqual(land('/learn/math/vectors?playground=1', destination), { status: 200, hops: [] });
+    assert.deepEqual(land('/learn/math/vectors?learningPath=math&playground=1', destination), { status: 200, hops: [] });
+    assert.deepEqual(land('/learn/math/vectors?playground=1&learningPath=math', destination), { status: 200, hops: ['/learn/math/vectors?learningPath=math&playground=1'] });
+    assert.deepEqual(land('/lesson?path=phases%2F01-math%2F01-vectors&playground=1', destination), { status: 200, hops: ['/learn/math/vectors?playground=1'] });
+    assert.deepEqual(land('/api/lesson?legacy=1&path=phases%2F01-math%2F01-vectors&playground=1', destination), { status: 200, hops: ['/learn/math/vectors?playground=1'] });
+    assert.deepEqual(land('/learn/math/vectors?playground=1&utm_source=feed', destination), { status: 200, hops: ['/learn/math/vectors?playground=1'] });
+    for (const value of ['yes', '', '0', '1&playground=1']) {
+      assert.deepEqual(land(`/learn/math/vectors?playground=${value}`, destination), { status: 200, hops: ['/learn/math/vectors'] }, value);
+    }
+  }
+});
+
 test('lesson route supports HEAD and rejects unsupported methods', function () {
   const assets = makeAssets();
   const handler = lessonApi.createHandler({ loadAssets: function () { return assets.lesson; } });
@@ -705,7 +770,14 @@ test('sitemap lists ready manuals at their canonical URLs and every ready projec
     .sort();
   assert.ok(projectIds.length > 0);
   assert.deepEqual(sitemapProjects, projectIds);
-  assert.doesNotMatch(sitemap, /<lastmod>/);
+  const today = new Date().toISOString().slice(0, 10);
+  for (const entry of sitemap.split('<url>').slice(1)) {
+    const date = (entry.match(/<lastmod>([^<]*)<\/lastmod>/) || [])[1];
+    if (date === undefined) continue;
+    assert.match(entry, /<loc>https:\/\/aiengineeringfromscratch\.com\/(?:learn\/|lesson\?path=)/, 'only lesson URLs carry a last-modified date');
+    assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(date <= today, date);
+  }
   assert.doesNotMatch(sitemap, /project\.html\?id=/);
 });
 
@@ -963,6 +1035,25 @@ function alternateLinks(html) {
 }
 
 const PERCEPTRON_URL = 'https://aiengineeringfromscratch.com' + PERCEPTRON_CLEAN;
+
+test('a lesson date is stated on the English page and left off its translation', async function () {
+  const assets = withTranslations(['hi']);
+  assets.manifest.lessons[PERCEPTRON].dateModified = '2026-11-09';
+  const handler = lessonApi.createHandler({
+    loadAssets: function () { return assets; },
+    readTranslation: function () { return Promise.resolve(HINDI); },
+  });
+  const resource = function (response) {
+    assert.equal(response.statusCode, 200);
+    return JSON.parse(response.body.match(/<script type="application\/ld\+json" id="lessonJsonLd">([\s\S]*?)<\/script>/)[1])['@graph'][0];
+  };
+  const english = resource(await invokeAsync(handler, { method: 'GET', url: PERCEPTRON_CLEAN }));
+  assert.equal(english.inLanguage, 'en');
+  assert.equal(english.dateModified, '2026-11-09');
+  const hindi = resource(await invokeAsync(handler, { method: 'GET', url: `${PERCEPTRON_CLEAN}?lang=hi` }));
+  assert.equal(hindi.inLanguage, 'hi');
+  assert.equal('dateModified' in hindi, false);
+});
 
 test('translated lesson pages render the translation with a self canonical, hreflang, lang, and dir', async function () {
   const reads = [];
