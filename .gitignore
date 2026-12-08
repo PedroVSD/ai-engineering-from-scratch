@@ -135,6 +135,9 @@ site/sitemap-practice.xml
 site/practice/
 site/practice-map.json
 site/sitemap-interviews.xml
+site/sitemap-compare.xml
+site/sitemap-credits.xml
+site/compare-map.json
 site/interviews/
 site/interviews.json
 site/manual-*.html
@@ -144,6 +147,7 @@ site/manuals-data.js
 site/manuals.html
 site/pagefind/
 site/lesson-code/
+site/ard.json
 
 !manuals/*/capture/out/*.log
 !manuals/*/capture/gpu/out-*/*.log

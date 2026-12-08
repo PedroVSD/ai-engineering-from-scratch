@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=VT323&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=20261015a">
+  <link rel="stylesheet" href="style.css?v=20261208a">
   <style>
     .glossary-page {
       padding-block: 104px 80px;
@@ -1006,7 +1006,7 @@
         <a href="index.html">Home</a>
         <a href="https://github.com/rohitg00/ai-engineering-from-scratch" target="_blank" rel="noopener">GitHub</a>
         <a href="catalog.html">Catalog</a>
-              <a href="https://github.com/rohitg00/ai-engineering-from-scratch/issues/new/choose" target="_blank" rel="noopener">Report / Suggest</a>
+              <a href="https://github.com/rohitg00/ai-engineering-from-scratch/issues/new?template=glossary_term.yml&amp;title=%5Bglossary%5D%20" target="_blank" rel="noopener">Report / Suggest</a>
         <a href="sponsors.html">Sponsor us</a>
       </div>
     </div>
@@ -1014,7 +1014,7 @@
 
   <script src="data.js?v=20260821c"></script>
   <script src="progress.js?v=20260822a"></script>
-  <script src="header.js?v=20261118a" defer></script>
+  <script src="header.js?v=20261207a" defer></script>
   <script src="cmdpalette.js?v=20261103a" defer></script>
   <script>
     (function () {
@@ -1325,7 +1325,7 @@
             var rawUrl = text(resource.url || resource.href);
             var lessonMatch = !sourceKind && rawUrl.match(/(?:^|\.\.\/|\/)(phases\/[^/?#]+\/[^/?#]+)/);
             var url = lessonMatch
-              ? 'lesson?path=' + encodeURIComponent(lessonMatch[1])
+              ? window.AIFSLessonUrl(lessonMatch[1])
               : safeUrl(rawUrl);
             if (!resourceLabel || !url) return;
             var external = false;

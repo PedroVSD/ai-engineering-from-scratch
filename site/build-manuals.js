@@ -8,6 +8,7 @@ const { localPath, within } = require('./build-projects.js');
 const figkit = require('../manuals/_shared/figkit.js');
 const { validateSvg } = require('../manuals/_shared/svg.js');
 const code = require('./lib/code.js');
+const { documentMarkdown } = require('../lib/html-markdown');
 
 const ROOT = path.resolve(__dirname, '..');
 const MANUALS = path.join(ROOT, 'manuals');
@@ -291,6 +292,7 @@ function measuredEvidence(doc, manual) {
     let rel = null;
     if (/\breward\b/.test(block.text) && has('capture/gpu/summary/miles-gb10.json')) rel = 'capture/gpu/summary/miles-gb10.json';
     else if (l4 && !gb10 && !mac && /\bhot\b|throttl/i.test(context) && has('capture/gpu/summary/l4-throttled.json')) rel = 'capture/gpu/summary/l4-throttled.json';
+    else if (l4 && !gb10 && !mac && /^\*\*We measured\*\*[^.]*\bSGLang 0\.5\.22\b/.test(block.text) && has('capture/gpu/summary/v0.5.22/l4.json')) rel = 'capture/gpu/summary/v0.5.22/l4.json';
     else if (l4 && !gb10 && !mac) rel = has('capture/gpu/summary/l4.json') ? 'capture/gpu/summary/l4.json' : null;
     else if (gb10 && !l4 && !mac) {
       if (/Miles/.test(context) && has('capture/gpu/summary/miles-gb10.json')) rel = 'capture/gpu/summary/miles-gb10.json';
@@ -591,7 +593,7 @@ function blockHtml(block, doc, manual, acc) {
     case 'figure-index': return tableHtml(['Fig.', 'The claim it makes'], [...manual.figures.values()].map(figure => ({ accent: figure.accent, cells: [`<a class="m-xref" href="#${figure.id}">${figure.number}</a>`, figure.claimHtml] })));
     case 'contents': return tocHtml(manual, 'web');
     case 'lab-runs': return labRunsHtml(manual, where);
-    case 'listing': return `<figure class="m-listing">${code.render(block.code, block.lang, { extra: `<span class="m-listing-title">${inline(block.title)}</span>${block.sourceFile ? evidenceLink(evidenceUrl(block.sourceFile, where), 'Full log') : ''}` })}${block.note ? `<figcaption class="m-listing-note">${inline(block.note)}</figcaption>` : ''}</figure>`;
+    case 'listing': return `<figure class="m-listing">${code.render(block.code, block.lang, { extra: ` <span class="m-listing-title">${inline(block.title)}</span> ${block.sourceFile ? evidenceLink(evidenceUrl(block.sourceFile, where), 'Full log') : ''}` })}${block.note ? `<figcaption class="m-listing-note">${inline(block.note)}</figcaption>` : ''}</figure>`;
     case 'takeaways': return `<aside class="m-takeaways"><div class="m-box-label">${TAKEAWAYS_LABEL}</div><ul>${block.items.map(item => `<li>${inline(item)}</li>`).join('')}</ul></aside>`;
     case 'rule': return `<aside class="m-rule"><div class="m-box-label">${escapeHtml(block.label)}</div><p>${inline(block.quote)}</p></aside>`;
     default: throw new Error(`${where}: unknown block ${block.type}`);
@@ -836,6 +838,7 @@ ${SITE_HEADER}
 ${main}
 <footer class="site-footer"><div class="container footer-inner"><p>AI Engineering from Scratch · open source · free forever.</p><div class="footer-links"><a href="index.html">Home</a><a href="manuals.html">Manuals</a><a href="catalog.html">Course catalog</a><a href="https://github.com/rohitg00/ai-engineering-from-scratch" target="_blank" rel="noopener">GitHub</a><a href="sponsors.html">Sponsor us</a></div></div></footer>
 <script src="data.js"></script>
+<script src="progress.js"></script>
 <script src="content-source.js"></script>
 <script src="header.js" defer></script>
 <script src="code-copy.js" defer></script>
@@ -864,7 +867,7 @@ function webPage(manual) {
     breadcrumbLd(url, [['Home', `${SITE_ORIGIN}/`], ['Manuals', `${SITE_ORIGIN}/manuals`], [manual.title, url]]),
   ] : [];
   return pageShell({
-    title: `${manual.title}: ${manual.subtitle} - AI Engineering from Scratch`,
+    title: fitTitle([`${manual.title}: ${manual.subtitle} - AI Engineering from Scratch`, `${manual.title}: ${manual.subtitle}`, `${manual.title} Manual - AI Engineering from Scratch`, `${manual.title} Manual | AI Engineering`, `${manual.title} Manual`]),
     ogTitle: `${manual.title} · AI Engineering from Scratch`,
     description: manual.summary,
     canonical: `${SITE_ORIGIN}/${pageName(manual.id)}`,
@@ -913,7 +916,7 @@ function sectionPage(manual, order, index, targets) {
   const trail = [['Home', `${SITE_ORIGIN}/`], ['Manuals', `${SITE_ORIGIN}/manuals`], [manual.title, manualUrl(manual)], [doc.title, url]];
   const article = `<article class="manual m-section-page"><div class="m-kicker m-crumbs">${crumbs.join(' / ')}</div>${retarget(docHtml(doc), manual, targets)}<nav class="m-cover-actions m-pager" aria-label="Sections">${pager.join('')}</nav><p class="m-kicker m-section-pin">${pinLine(manual)}</p></article>`;
   return pageShell({
-    title: `${doc.title} - ${manual.title} - AI Engineering from Scratch`,
+    title: fitTitle([`${doc.title} - ${manual.title} - AI Engineering from Scratch`, `${doc.title} - ${manual.title}`, doc.title]),
     ogTitle: `${doc.title} · ${manual.title}`,
     description,
     canonical: url,
@@ -931,14 +934,35 @@ function sectionPage(manual, order, index, targets) {
 
 function writeSections(manual, siteDir) {
   const dir = path.join(siteDir, 'manual', `manual-${manual.id}`);
+  const markdownDir = path.join(siteDir, 'agent-pages', 'manual', `manual-${manual.id}`);
   fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(markdownDir, { recursive: true, force: true });
+  fs.rmSync(path.join(siteDir, 'agent-pages', `manual-${manual.id}.md`), { force: true });
   if (manual.status !== 'ready') return 0;
   dated(manual);
   fs.mkdirSync(dir, { recursive: true });
   const order = readingOrder(manual);
   const targets = sectionTargets(manual);
-  order.forEach(({ doc }, index) => fs.writeFileSync(path.join(dir, `${sectionSlug(doc)}.html`), sectionPage(manual, order, index, targets), 'utf8'));
+  fs.mkdirSync(markdownDir, { recursive: true });
+  order.forEach(({ doc }, index) => {
+    const html = sectionPage(manual, order, index, targets);
+    fs.writeFileSync(path.join(dir, `${sectionSlug(doc)}.html`), html, 'utf8');
+    fs.writeFileSync(path.join(markdownDir, `${sectionSlug(doc)}.md`), documentMarkdown(html, `${SITE_ORIGIN}${sectionPath(manual, doc)}`), 'utf8');
+  });
+  fs.writeFileSync(path.join(siteDir, 'agent-pages', `manual-${manual.id}.md`), manualMarkdown(manual), 'utf8');
   return order.length;
+}
+
+function manualMarkdown(manual) {
+  const lines = [`# ${manual.title}: ${manual.subtitle}`, '', `Canonical page: ${manualUrl(manual)}`, '', `${manual.summary} Pinned to ${manual.pin.subject} ${manual.pin.version}.`, '',
+    'This Markdown page lists the sections of the manual. The HTML page holds the full text on one page. Each section below is also served as Markdown at its own URL.', '', '## Sections', ''];
+  for (const { doc } of readingOrder(manual)) lines.push(`- [${doc.kind === 'front' ? '' : `${doc.id} `}${doc.title}](${SITE_ORIGIN}${sectionPath(manual, doc)}): ${sectionDescription(doc)}`);
+  lines.push('', `[All manuals](${SITE_ORIGIN}/manuals) | [Curriculum index](${SITE_ORIGIN}/llms.txt)`, '');
+  return lines.join('\n');
+}
+
+function fitTitle(candidates, limit = 60) {
+  return candidates.find(title => title.length <= limit) || candidates[candidates.length - 1];
 }
 
 function sitemapXml(urls) {
@@ -967,14 +991,15 @@ function writeSitemap(ready, siteDir) {
   const index = path.join(siteDir, 'sitemap-index.xml');
   if (fs.existsSync(index)) {
     const text = fs.readFileSync(index, 'utf8');
-    const entry = `  <sitemap>\n    <loc>${SITE_ORIGIN}/sitemap-manuals.xml</loc>\n  </sitemap>\n`;
+    const lastmod = urls.map(url => url.lastmod).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || '')).sort().pop();
+    const entry = `  <sitemap>\n    <loc>${SITE_ORIGIN}/sitemap-manuals.xml</loc>\n${lastmod ? `    <lastmod>${lastmod}</lastmod>\n` : ''}  </sitemap>\n`;
     if (!text.includes(`${SITE_ORIGIN}/sitemap-manuals.xml`)) fs.writeFileSync(index, text.replace('</sitemapindex>', `${entry}</sitemapindex>`), 'utf8');
   }
   return urls.length;
 }
 
 function llmsBlock(ready) {
-  let out = `## Manuals\nLong technical manuals. Each one explains one subject at one exact version, and each section also has its own page. [Manuals index](${SITE_ORIGIN}/manuals) [Manual sitemap](${SITE_ORIGIN}/sitemap-manuals.xml)\n\n`;
+  let out = `## Manuals\nLong technical manuals. Each one explains one subject at one exact version, and each section also has its own page. [Manuals index](${SITE_ORIGIN}/manuals) Sitemap: \`${SITE_ORIGIN}/sitemap-manuals.xml\`\n\n`;
   for (const manual of ready) {
     out += `### [${manual.title}](${manualUrl(manual)}): ${manual.subtitle}\n${manual.summary} Pinned to ${manual.pin.subject} ${manual.pin.version}.\n\n`;
     for (const { doc } of readingOrder(manual)) out += `- [${doc.kind === 'front' ? '' : `${doc.id} `}${doc.title}](${SITE_ORIGIN}${sectionPath(manual, doc)}): ${sectionDescription(doc)}\n`;
@@ -1093,7 +1118,12 @@ function writeWeb(manuals, siteDir = SITE, options = {}) {
   if (!options.only) {
     for (const name of fs.readdirSync(siteDir).filter(file => /^manual-[a-z0-9-]+\.html$/.test(file))) fs.rmSync(path.join(siteDir, name));
   }
-  if (!options.only) fs.rmSync(path.join(siteDir, 'manual'), { recursive: true, force: true });
+  if (!options.only) {
+    fs.rmSync(path.join(siteDir, 'manual'), { recursive: true, force: true });
+    fs.rmSync(path.join(siteDir, 'agent-pages', 'manual'), { recursive: true, force: true });
+    const pages = path.join(siteDir, 'agent-pages');
+    for (const name of fs.existsSync(pages) ? fs.readdirSync(pages).filter(file => /^manual-[a-z0-9-]+\.md$/.test(file)) : []) fs.rmSync(path.join(pages, name));
+  }
   for (const manual of manuals) {
     fs.writeFileSync(path.join(siteDir, pageName(manual.id)), webPage(manual), 'utf8');
     writeSections(manual, siteDir);
@@ -1102,7 +1132,10 @@ function writeWeb(manuals, siteDir = SITE, options = {}) {
   const listed = manuals.filter(manual => options.drafts || manual.status === 'ready');
   const ready = manuals.filter(manual => manual.status === 'ready');
   fs.writeFileSync(path.join(siteDir, 'manuals-data.js'), `window.AIFS_MANUALS = ${JSON.stringify(listed.map(manualSummary), null, 2)};\n`, 'utf8');
-  fs.writeFileSync(path.join(siteDir, 'manuals.html'), indexPage(listed), 'utf8');
+  const index = indexPage(listed);
+  fs.writeFileSync(path.join(siteDir, 'manuals.html'), index, 'utf8');
+  fs.mkdirSync(path.join(siteDir, 'agent-pages'), { recursive: true });
+  fs.writeFileSync(path.join(siteDir, 'agent-pages', 'manuals.md'), documentMarkdown(index, `${SITE_ORIGIN}/manuals`), 'utf8');
   writeSitemap(ready, siteDir);
   writeLlms(ready, siteDir);
   return listed.length;

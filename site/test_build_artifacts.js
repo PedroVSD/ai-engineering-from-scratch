@@ -463,8 +463,8 @@ function writeMarkdown(file, { name, description, version }) {
 
 test('shared site asset families use the expected cache keys on every page', () => {
   const release = '20260822a';
-  const styleRelease = '20261015a';
-  const navigationRelease = '20261118a';
+  const styleRelease = '20261208a';
+  const navigationRelease = '20261207a';
   const narrationRelease = '20260829a';
   const homepageRelease = '20261114a';
   const pages = [
@@ -1300,7 +1300,7 @@ test('the vectors and matrices quiz has parallel choices and varied answer posit
   const questions = JSON.parse(fs.readFileSync(file, 'utf8')).questions;
   const expectedAnswers = [
     "The first matrix's columns must equal the second matrix's rows",
-    'A square matrix that leaves a compatible matrix unchanged when multiplied',
+    'A square matrix with ones on the diagonal and zeros elsewhere',
     'Element-wise multiplication uses matching entries; matrix multiplication uses row-column dot products',
     'It expands b across compatible batch dimensions before addition',
     'The matrix is singular and cannot have an inverse',
@@ -1692,7 +1692,7 @@ test('TTS continuation accepts canonical and legacy lesson routes under one rout
 test('learning path query and Enter fallback open the first result predictably', () => {
   assert.equal(
     learningPathDestination('phases/13-tools-and-protocols/22-skills-and-agent-sdks', 'agent-skills'),
-    'lesson?path=phases%2F13-tools-and-protocols%2F22-skills-and-agent-sdks&learningPath=agent-skills'
+    '/learn/tools-and-protocols/skills-and-agent-sdks?learningPath=agent-skills'
   );
   assert.equal(resultIndexForEnter(-1, 5), 0);
   assert.equal(resultIndexForEnter(3, 5), 3);
@@ -1732,7 +1732,7 @@ test('exact Agent Skills search ranks the focused path before individual lessons
     rebuildIndex();
     const [first] = search('Agent Skills');
     assert.equal(first.kind, 'learning-path');
-    assert.equal(first.url, 'lesson?path=phases%2F13-tools-and-protocols%2F22-skills-and-agent-sdks&learningPath=agent-skills');
+    assert.equal(first.url, '/learn/tools-and-protocols/skills-and-agent-sdks?learningPath=agent-skills');
   } finally {
     delete global.LEARNING_PATHS;
     delete global.PHASES;
